@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>每月可填字日曆（A4 列印與 Google 試算表自動同步）</title>
+    <title>每月可填字日曆（A4 列印與 open記事 試算表同步）</title>
     <style>
         :root {
             --bg-page: #DCE8F7;
@@ -11,7 +11,7 @@
             --frame-border: #8DAAD3;
             --header-bg: #7A9BC9;
             --header-text: #FFFFFF;
-            --title-blue: #4672B0;
+            --title-blue: #3F6BA8;
             --date-blue: #527BB8;
             --text-dark: #2C3A4E;
             --muted-gray: #D9DCE0;
@@ -47,7 +47,7 @@
             align-items: center;
             justify-content: space-between;
             gap: 10px;
-            box-shadow: 0 2px 8px rgba(70, 114, 176, 0.08);
+            box-shadow: 0 2px 8px rgba(63, 107, 168, 0.08);
         }
 
         .toolbar-group {
@@ -144,7 +144,7 @@
             align-items: flex-end;
             justify-content: space-between;
             margin-bottom: 10px;
-            padding-right: 110px;
+            padding-right: 112px;
             position: relative;
             min-height: 42px;
         }
@@ -169,8 +169,8 @@
             position: absolute;
             top: -6px;
             right: 4px;
-            width: 96px;
-            height: 54px;
+            width: 98px;
+            height: 56px;
             pointer-events: none;
         }
 
@@ -205,7 +205,7 @@
         }
 
         .day-cell {
-            min-height: 118px;
+            min-height: 120px;
             padding: 5px 6px;
             border-right: 1.5px solid var(--grid-line);
             border-bottom: 1.5px solid var(--grid-line);
@@ -221,6 +221,22 @@
 
             .day-cell.other-month {
                 background-color: var(--muted-gray);
+            }
+
+            .day-cell.tag-red {
+                background-color: #FDE8E8;
+            }
+
+            .day-cell.tag-blue {
+                background-color: #E3F2FD;
+            }
+
+            .day-cell.tag-green {
+                background-color: #E8F5E9;
+            }
+
+            .day-cell.tag-yellow {
+                background-color: #FFFDE7;
             }
 
         .day-header {
@@ -262,20 +278,21 @@
         .note-box {
             width: 100%;
             flex: 1;
-            min-height: 82px;
+            min-height: 84px;
             border: none;
             background: transparent;
             resize: none;
             outline: none;
             font-family: inherit;
             font-size: 13px;
-            line-height: 1.45;
+            line-height: 1.5;
             color: var(--text-dark);
             padding: 0;
+            background-image: repeating-linear-gradient( to bottom, transparent, transparent 18.5px, rgba(141, 170, 211, 0.28) 19.5px );
         }
 
             .note-box:focus {
-                background: rgba(255, 255, 255, 0.72);
+                background-color: rgba(255, 255, 255, 0.72);
                 border-radius: 4px;
             }
 
@@ -372,17 +389,16 @@
     <div class="sheets-wrapper" id="sheetsWrapper"></div>
 
     <script>
-        // 請將您部署完成的 Google Apps Script 網路應用程式網址填入下方引號內
-        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzKinM9PwvZ0vpRcIBnKglDa7HeJqGetjBXCaJIUXL_cqcKUGREvpXtQT5p-Swj3Jwy/exec";
+        // 請將部署完成的 Google Apps Script 網路應用程式網址（/exec）填入下方引號內
+        const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzsvuFKlx1j-6pQJpIWmOJB8wAEcvchZIeJB7aUokgBxzb1dpuC1eUlDHAHwbYWZWA7hQ/exec";
 
-        const STORAGE_KEY = "calendar_daily_notes_v3";
+        const STORAGE_KEY = "calendar_open_notes_v1";
         const EN_MONTHS = [
             "January", "February", "March", "April", "May", "June",
             "July", "August", "September", "October", "November", "December"
         ];
         const WEEKDAYS_MON_FIRST = ["一", "二", "三", "四", "五", "六", "日"];
 
-        // 常見固定節日與節氣參考（可依年度自行擴充）
         const SPECIAL_DAYS = {
             "01-01": "元旦",
             "01-05": "小寒",
@@ -425,7 +441,18 @@
         function loadLocalNotes() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
-                return raw ? JSON.parse(raw) : {};
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                const normalized = {};
+                Object.keys(parsed).forEach((k) => {
+                    const v = parsed[k];
+                    if (typeof v === "string") {
+                        normalized[k] = { text: v, tag: "none" };
+                    } else if (v && typeof v === "object") {
+                        normalized[k] = { text: String(v.text || ""), tag: v.tag || "none" };
+                    }
+                });
+                return normalized;
             } catch (e) {
                 return {};
             }
@@ -451,12 +478,34 @@
             el.className = "sync-status" + (type ? ` ${type}` : "");
         }
 
-        async function syncDateToSheet(dateKey, textValue) {
+        async function pullFromSheet() {
             if (!GAS_WEB_APP_URL) {
-                setSyncStatus("已存本機（尚未寫入 GAS 網址）", "");
+                setSyncStatus("已存本機（尚未填入 GAS 網址）", "");
                 return;
             }
-            setSyncStatus("正在寫入試算表...", "");
+            setSyncStatus("正在讀取試算表...", "");
+            try {
+                const res = await fetch(GAS_WEB_APP_URL, { method: "GET" });
+                const data = await res.json();
+                if (data && data.ok && data.notes) {
+                    notesData = Object.assign({}, notesData, data.notes);
+                    saveLocalNotes();
+                    renderSheets();
+                    setSyncStatus("已與 open記事 同步", "ok");
+                } else {
+                    setSyncStatus("讀取回應異常", "err");
+                }
+            } catch (err) {
+                setSyncStatus("離線模式（已存本機）", "err");
+            }
+        }
+
+        async function syncDateToSheet(dateKey, textValue, tagValue = "none") {
+            if (!GAS_WEB_APP_URL) {
+                setSyncStatus("已存本機（尚未填入 GAS 網址）", "");
+                return;
+            }
+            setSyncStatus("正在寫入 open記事...", "");
             try {
                 await fetch(GAS_WEB_APP_URL, {
                     method: "POST",
@@ -465,23 +514,24 @@
                     body: JSON.stringify({
                         action: "upsert",
                         date: dateKey,
-                        content: textValue
+                        text: textValue,
+                        tag: tagValue
                     })
                 });
-                setSyncStatus(`已同步 ${dateKey}`, "ok");
+                setSyncStatus(`已寫入 ${dateKey}`, "ok");
             } catch (err) {
-                setSyncStatus("試算表同步失敗（已存本機）", "err");
+                setSyncStatus("寫入試算表失敗（已存本機）", "err");
             }
         }
 
-        function scheduleSheetSync(dateKey, textValue) {
+        function scheduleSheetSync(dateKey, textValue, tagValue = "none") {
             saveLocalNotes();
             if (syncTimers[dateKey]) {
                 clearTimeout(syncTimers[dateKey]);
             }
             setSyncStatus("等待自動寫入試算表...", "");
             syncTimers[dateKey] = setTimeout(() => {
-                syncDateToSheet(dateKey, textValue);
+                syncDateToSheet(dateKey, textValue, tagValue);
             }, 1200);
         }
 
@@ -524,7 +574,6 @@
             const daysGrid = document.createElement("div");
             daysGrid.className = "days-grid";
 
-            // 週一為 0，週日為 6
             const firstDayJs = new Date(year, monthIndex, 1).getDay();
             const leadingBlanks = (firstDayJs + 6) % 7;
             const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
@@ -532,7 +581,7 @@
             const totalCells = leadingBlanks + daysInMonth <= 35 ? 35 : 42;
 
             for (let i = 0; i < totalCells; i++) {
-                const colIndex = i % 7; // 5 = 六, 6 = 日
+                const colIndex = i % 7;
                 const isWeekend = colIndex === 5 || colIndex === 6;
 
                 let cellYear = year;
@@ -563,11 +612,13 @@
                 const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
                 const mmdd = `${pad2(cellMonth + 1)}-${pad2(cellDay)}`;
                 const holidayName = SPECIAL_DAYS[mmdd] || "";
+                const entry = notesData[dateKey] || { text: "", tag: "none" };
 
                 const dayCell = document.createElement("div");
                 dayCell.className = "day-cell" +
                     (isOtherMonth ? " other-month" : "") +
-                    (isWeekend && !isOtherMonth ? " weekend" : "");
+                    (isWeekend && !isOtherMonth ? " weekend" : "") +
+                    (!isOtherMonth && entry.tag && entry.tag !== "none" ? ` tag-${entry.tag}` : "");
 
                 const header = document.createElement("div");
                 header.className = "day-header";
@@ -589,20 +640,22 @@
                 const textarea = document.createElement("textarea");
                 textarea.className = "note-box";
                 textarea.dataset.dateKey = dateKey;
-                textarea.value = notesData[dateKey] || "";
+                textarea.value = entry.text || "";
                 textarea.addEventListener("input", (e) => {
                     const k = e.target.dataset.dateKey;
-                    notesData[k] = e.target.value;
-                    scheduleSheetSync(k, e.target.value);
+                    const currentTag = (notesData[k] && notesData[k].tag) || "none";
+                    notesData[k] = { text: e.target.value, tag: currentTag };
+                    scheduleSheetSync(k, e.target.value, currentTag);
                 });
                 textarea.addEventListener("blur", (e) => {
                     const k = e.target.dataset.dateKey;
-                    notesData[k] = e.target.value;
+                    const currentTag = (notesData[k] && notesData[k].tag) || "none";
+                    notesData[k] = { text: e.target.value, tag: currentTag };
                     saveLocalNotes();
                     if (syncTimers[k]) {
                         clearTimeout(syncTimers[k]);
                     }
-                    syncDateToSheet(k, e.target.value);
+                    syncDateToSheet(k, e.target.value, currentTag);
                 });
 
                 dayCell.appendChild(textarea);
@@ -663,6 +716,7 @@
         });
 
         renderSheets();
+        pullFromSheet();
     </script>
 </body>
 </html>
