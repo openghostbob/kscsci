@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>每月可填字日曆 — 森林綠 A4 列印版</title>
+    <style>
+        /* =========================================================
+           1. 全域盒模型與森林綠主題變數
+           ========================================================= */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --page-bg: #F3F5F0;
+            --card-bg: #FFFFFF;
+            --forest-border: #8FB07A;
+            --forest-header: #95B57E;
+            --forest-header-dark: #82A36A;
+            --forest-text: #567343;
+            --ink-dark: #2C3528;
+            --ink-muted: #7C8777;
+            --grid-line: #B8CBA9;
+            --cross-month-bg: #E2E4E1;
+            --cross-month-text: #9EA39C;
+            --weekend-bg: #FDF3F2;
+            --weekend-text: #C48B88;
+            --today-ring: #5D8245;
+            --btn-border: #C5D4BA;
+            --btn-hover: #EAF2E4;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif;
+            background-color: var(--page-bg);
+            color: var(--ink-dark);
+            line-height: 1.4;
+            padding: 20px 14px 48px;
+            min-height: 100vh;
+        }
+
+        /* 強制所有 inline SVG 固定尺寸與防擠壓 */
+        svg.ui-icon {
+            display: block;
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+        }
+
+        .app-shell {
+            max-width: 1040px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* =========================================================
+           2. 螢幕控制列（防擠壓雙層排版，列印時隱藏）
+           ========================================================= */
+        .control-panel {
+            background-color: var(--card-bg);
+            border: 1px solid var(--btn-border);
+            border-radius: 14px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 10px rgba(86, 115, 67, 0.06);
+        }
+
+        .control-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .brand-area {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .brand-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--forest-text);
+            white-space: nowrap;
+        }
+
+        .save-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            font-weight: 600;
+            background-color: #EDF6E8;
+            color: #456333;
+            border: 1px solid #B7D3A6;
+            white-space: nowrap;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .save-badge.show {
+            opacity: 1;
+        }
+
+        .switcher-cluster {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* 3 欄固定 Grid 月份切換器 */
+        .month-grid-nav {
+            display: grid;
+            grid-template-columns: 38px 168px 38px;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .icon-nav-btn {
+            width: 38px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #F6F9F3;
+            border: 1px solid var(--btn-border);
+            border-radius: 8px;
+            color: var(--forest-text);
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease;
+        }
+
+        .icon-nav-btn:hover {
+            background-color: var(--btn-hover);
+        }
+
+        .month-readout {
+            width: 168px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #FAFBF8;
+            border: 1px solid var(--btn-border);
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--ink-dark);
+            white-space: nowrap;
+        }
+
+        .quick-btn {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 1px solid var(--btn-border);
+            background-color: #FFFFFF;
+            color: var(--forest-text);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease;
+        }
+
+        .quick-btn:hover {
+            background-color: var(--btn-hover);
+        }
+
+        .control-bottom-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #E5ECE0;
+        }
+
+        .btn-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 8px;
+            border: 1px solid var(--btn-border);
+            background-color: #FFFFFF;
+            color: var(--ink-dark);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .action-btn:hover {
+            background-color: var(--btn-hover);
+            border-color: var(--forest-border);
+        }
+
+        .action-btn.forest-primary {
+            background-color: var(--forest-header);
+            border-color: var(--forest-border);
+            color: #FFFFFF;
+        }
+
+        .action-btn.forest-primary:hover {
+            background-color: var(--forest-header-dark);
+        }
+
+        .action-btn.danger-soft {
+            background-color: #FFF5F5;
+            border-color: #F5C2C7;
+            color: #B02A37;
+        }
+
+        .action-btn.danger-soft:hover {
+            background-color: #FFE3E6;
+        }
+
+        .orientation-hint {
+            font-size: 12px;
+            color: var(--ink-muted);
+            white-space: nowrap;
+        }
+
+        /* =========================================================
+           3. 森林綠行事曆紙張容器（螢幕預覽與 A4 列印共用結構）
+           ========================================================= */
+        .sheets-container {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        /* 單張行事曆卡片（模擬紙本 A4 比例） */
+        .calendar-sheet {
+            background-color: var(--forest-border);
+            padding: 12px;
+            border-radius: 14px;
+            box-shadow: 0 6px 20px rgba(66, 92, 49, 0.08);
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        .sheet-inner {
+            min-width: 680px;
+            background-color: #FFFFFF;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* 頂部標題列：左西元 / 中盆栽插畫 / 右民國 */
+        .sheet-banner {
+            background-color: var(--forest-header);
+            color: #FFFFFF;
+            padding: 8px 16px;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .banner-en-month {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: 0.4px;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .banner-plants {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 6px;
+            height: 30px;
+            flex-shrink: 0;
+        }
+
+        .banner-plants svg {
+            display: block;
+            height: 28px;
+            width: auto;
+            flex-shrink: 0;
+        }
+
+        .banner-roc-month {
+            font-size: 17px;
+            font-weight: 700;
+            letter-spacing: 0.8px;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        /* 星期列（固定一、二、三、四、五、六、日） */
+        .weekday-row {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+            background-color: var(--forest-header);
+            border-top: 1px solid rgba(255, 255, 255, 0.35);
+            border-bottom: 1.5px solid var(--forest-border);
+        }
+
+        .weekday-item {
+            color: #FFFFFF;
+            text-align: center;
+            padding: 5px 4px;
+            font-size: 13px;
+            font-weight: 700;
+            border-right: 1px solid rgba(255, 255, 255, 0.28);
+            white-space: nowrap;
+        }
+
+        .weekday-item:last-child {
+            border-right: none;
+        }
+
+        /* 日期網格（每列 7 格） */
+        .days-matrix {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(0, 1fr));
+        }
+
+        .day-cell {
+            min-height: 118px;
+            border-right: 1px solid var(--grid-line);
+            border-bottom: 1px solid var(--grid-line);
+            padding: 5px 6px 5px;
+            display: flex;
+            flex-direction: column;
+            background-color: #FFFFFF;
+            position: relative;
+        }
+
+        .day-cell:nth-child(7n) {
+            border-right: none;
+        }
+
+        /* 跨月日期（上月月底 / 下月月初）柔和灰底 */
+        .day-cell.is-other-month {
+            background-color: var(--cross-month-bg);
+        }
+
+        /* 週六、週日淡粉紅底色（僅限當月日期，跨月維持灰底） */
+        .day-cell.is-weekend:not(.is-other-month) {
+            background-color: var(--weekend-bg);
+        }
+
+        /* 淡色標籤點效果（不破壞紙張溫潤感） */
+        .day-cell.tag-red:not(.is-other-month) { background-color: #FDEAEA; }
+        .day-cell.tag-blue:not(.is-other-month) { background-color: #EAF3FC; }
+        .day-cell.tag-green:not(.is-other-month) { background-color: #EBF6E6; }
+        .day-cell.tag-yellow:not(.is-other-month) { background-color: #FDF8E4; }
+
+        /* 儲存格頂部列：左邊日期數字 + 節氣/節日，右邊淡色標籤點 */
+        .cell-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            min-height: 20px;
+            margin-bottom: 3px;
+            flex-shrink: 0;
+        }
+
+        .date-meta-left {
+            display: flex;
+            align-items: baseline;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .day-num {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--forest-text);
+            line-height: 1.2;
+            flex-shrink: 0;
+        }
+
+        .day-cell.is-other-month .day-num {
+            color: var(--cross-month-text);
+            font-weight: 600;
+        }
+
+        .day-cell.is-weekend:not(.is-other-month) .day-num {
+            color: var(--weekend-text);
+        }
+
+        .day-num.is-today-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 21px;
+            height: 21px;
+            border-radius: 50%;
+            background-color: var(--forest-header);
+            color: #FFFFFF;
+            font-size: 12px;
+        }
+
+        .holiday-label {
+            font-size: 11px;
+            font-weight: 600;
+            color: #7E966C;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .day-cell.is-weekend:not(.is-other-month) .holiday-label {
+            color: #C28A87;
+        }
+
+        /* 淡色圓點標籤切換器（固定 10x10px，不擠壓） */
+        .mini-tag-dots {
+            display: flex;
+            align-items: center;
+            gap: 3px;
+            flex-shrink: 0;
+            opacity: 0.4;
+            transition: opacity 0.15s ease;
+        }
+
+        .day-cell:hover .mini-tag-dots,
+        .day-cell:focus-within .mini-tag-dots {
+            opacity: 1;
+        }
+
+        .mini-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            border: 1px solid rgba(44, 53, 40, 0.22);
+            padding: 0;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .mini-dot.active {
+            outline: 1.5px solid #4A5D3E;
+            outline-offset: 1px;
+        }
+
+        .md-none { background-color: #FFFFFF; }
+        .md-red { background-color: #F28B82; }
+        .md-blue { background-color: #8AB4F8; }
+        .md-green { background-color: #81C995; }
+        .md-yellow { background-color: #FDD663; }
+
+        /* 每日可填字多行輸入框 */
+        .cell-editor {
+            flex: 1;
+            width: 100%;
+            border: none;
+            background: transparent;
+            resize: none;
+            font-family: inherit;
+            font-size: 12.5px;
+            line-height: 1.4;
+            color: var(--ink-dark);
+            padding: 1px 2px;
+        }
+
+        .day-cell.is-other-month .cell-editor {
+            color: #7A7E78;
+        }
+
+        .cell-editor:focus {
+            outline: none;
+            background-color: rgba(255, 255, 255, 0.55);
+            border-radius: 4px;
+        }
+
+        /* =========================================================
+           4. 自訂繁體中文對話框
+           ========================================================= */
+        .dialog-overlay {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(44, 53, 40, 0.45);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 999;
+        }
+
+        .dialog-overlay.open {
+            display: flex;
+        }
+
+        .dialog-box {
+            background-color: #FFFFFF;
+            border: 1px solid var(--forest-border);
+            border-radius: 12px;
+            max-width: 400px;
+            width: 100%;
+            padding: 20px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.16);
+        }
+
+        .dialog-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: var(--forest-text);
+            margin-bottom: 8px;
+        }
+
+        .dialog-msg {
+            font-size: 14px;
+            color: var(--ink-dark);
+            margin-bottom: 18px;
+            line-height: 1.55;
+        }
+
+        .dialog-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* =========================================================
+           5. 紙本 A4 一張一張列印設定（@media print）
+           ========================================================= */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 7mm;
+            }
+
+            body {
+                background-color: #FFFFFF !important;
+                padding: 0 !important;
+                margin: 0 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            .control-panel,
+            .mini-tag-dots,
+            .dialog-overlay {
+                display: none !important;
+            }
+
+            .app-shell {
+                max-width: 100% !important;
+                width: 100% !important;
+            }
+
+            .sheets-container {
+                display: block !important;
+                gap: 0 !important;
+            }
+
+            /* 每一份月份行事曆剛好佔滿一張獨立 A4 紙張 */
+            .calendar-sheet {
+                width: 100% !important;
+                height: 281mm !important; /* A4 297mm - 上下各 7mm 邊距 - 2mm 安全緩衝 */
+                padding: 3.5mm !important;
+                border-radius: 4mm !important;
+                box-shadow: none !important;
+                overflow: hidden !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+
+            .calendar-sheet:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+            .sheet-inner {
+                min-width: 100% !important;
+                width: 100% !important;
+                height: 100% !important;
+                border-radius: 2mm !important;
+            }
+
+            .sheet-banner {
+                padding: 2mm 4mm !important;
+            }
+
+            .banner-en-month {
+                font-size: 15pt !important;
+            }
+
+            .banner-roc-month {
+                font-size: 14pt !important;
+            }
+
+            .banner-plants {
+                height: 8.5mm !important;
+            }
+
+            .banner-plants svg {
+                height: 8mm !important;
+            }
+
+            .weekday-item {
+                padding: 1.5mm 1mm !important;
+                font-size: 10pt !important;
+            }
+
+            .days-matrix {
+                flex: 1 !important;
+                height: 100% !important;
+                grid-auto-rows: 1fr !important;
+            }
+
+            .day-cell {
+                min-height: 0 !important;
+                height: 100% !important;
+                padding: 1.5mm 2mm !important;
+            }
+
+            .day-num {
+                font-size: 11pt !important;
+            }
+
+            .holiday-label {
+                font-size: 8pt !important;
+            }
+
+            .cell-editor {
+                font-size: 9.5pt !important;
+                line-height: 1.3 !important;
+                overflow: hidden !important;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-shell">
+        <!-- 螢幕上方操作列（列印時自動隱藏） -->
+        <header class="control-panel">
+            <div class="control-top-row">
+                <div class="brand-area">
+                    <h1 class="brand-title">森林綠行事曆</h1>
+                    <span id="saveBadge" class="save-badge" role="status" aria-live="polite">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12"></polyline>
+                        </svg>
+                        <span id="saveBadgeText">已自動儲存</span>
+                    </span>
+                </div>
+
+                <div class="switcher-cluster">
+                    <div class="month-grid-nav">
+                        <button type="button" id="prevMonthBtn" class="icon-nav-btn" title="上個月" aria-label="上個月">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 18 9 12 15 6"></polyline>
+                            </svg>
+                        </button>
+                        <div id="monthReadout" class="month-readout">2027 年 1 月（116年）</div>
+                        <button type="button" id="nextMonthBtn" class="icon-nav-btn" title="下個月" aria-label="下個月">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+                    <button type="button" id="jump2027JanBtn" class="quick-btn">2027年1月</button>
+                    <button type="button" id="jumpTodayBtn" class="quick-btn">今天</button>
+                </div>
+            </div>
+
+            <div class="control-bottom-row">
+                <div class="btn-group">
+                    <button type="button" id="printSingleBtn" class="action-btn forest-primary">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                            <rect x="6" y="14" width="12" height="8"></rect>
+                        </svg>
+                        <span>列印當月（1張A4）</span>
+                    </button>
+
+                    <button type="button" id="printYearBtn" class="action-btn">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>列印整年（12張A4）</span>
+                    </button>
+
+                    <button type="button" id="exportJsonBtn" class="action-btn">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>匯出備份</span>
+                    </button>
+
+                    <label for="importJsonInput" class="action-btn">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                        <span>匯入還原</span>
+                        <input type="file" id="importJsonInput" accept=".json" style="display: none;">
+                    </label>
+
+                    <button type="button" id="clearMonthBtn" class="action-btn danger-soft">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                        <span>清除本月</span>
+                    </button>
+                </div>
+
+                <span class="orientation-hint">紙本設定：A4 直式一張一月・每週一開頭</span>
+            </div>
+        </header>
+
+        <!-- 日曆紙張渲染區（單月或整年 12 張 A4） -->
+        <main id="sheetsContainer" class="sheets-container"></main>
+    </div>
+
+    <!-- 自訂對話框 -->
+    <div id="customDialog" class="dialog-overlay" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+        <div class="dialog-box">
+            <h2 id="dialogTitle" class="dialog-title">提示</h2>
+            <p id="dialogMsg" class="dialog-msg"></p>
+            <div class="dialog-footer">
+                <button type="button" id="dialogCancelBtn" class="action-btn">取消</button>
+                <button type="button" id="dialogOkBtn" class="action-btn forest-primary">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 森林綠每月可填字日曆核心邏輯
+         * 儲存鍵：forest_a4_calendar_notes_v1
+         * 預設開啟 2027 年 1 月（民國 116 年 1 月），呼應森林綠參考圖
+         */
+        const STORAGE_KEY = 'forest_a4_calendar_notes_v1';
+        const NOW = new Date();
+
+        let activeYear = 2027;
+        let activeMonth = 0; // 0 = 1月
+        let isYearPrintMode = false;
+
+        const EN_MONTH_NAMES = [
+            'January', 'February', 'March', 'April', 'May', 'June',
+            'July', 'August', 'September', 'October', 'November', 'December'
+        ];
+
+        const WEEKDAYS_MON_FIRST = ['一', '二', '三', '四', '五', '六', '日'];
+
+        const TAG_COLORS = [
+            { id: 'none', cls: 'md-none', name: '無標籤' },
+            { id: 'red', cls: 'md-red', name: '粉紅標記' },
+            { id: 'blue', cls: 'md-blue', name: '天藍標記' },
+            { id: 'green', cls: 'md-green', name: '草綠標記' },
+            { id: 'yellow', cls: 'md-yellow', name: '鵝黃標記' }
+        ];
+
+        // 常見節日與二十四節氣對照（含 2026–2027 重要節氣與國定/傳統節日）
+        const FIXED_SOLAR_EVENTS = {
+            '01-01': '元旦',
+            '01-05': '小寒',
+            '01-20': '大寒',
+            '02-04': '立春',
+            '02-18': '雨水',
+            '02-28': '和平紀念日',
+            '03-05': '驚蟄',
+            '03-21': '春分',
+            '04-04': '清明',
+            '04-05': '兒童節',
+            '04-20': '穀雨',
+            '05-01': '勞動節',
+            '05-05': '立夏',
+            '05-21': '小滿',
+            '06-05': '芒種',
+            '06-21': '夏至',
+            '07-07': '小暑',
+            '07-22': '大暑',
+            '08-07': '立秋',
+            '08-23': '處暑',
+            '09-07': '白露',
+            '09-23': '秋分',
+            '10-08': '寒露',
+            '10-10': '國慶日',
+            '10-23': '霜降',
+            '11-07': '立冬',
+            '11-22': '小雪',
+            '12-07': '大雪',
+            '12-22': '冬至',
+            '12-25': '行憲紀念日'
+        };
+
+        // 特定年份農曆節日與節氣微調（YYYY-MM-DD）
+        const YEAR_SPECIFIC_EVENTS = {
+            '2026-02-16': '除夕',
+            '2026-02-17': '春節',
+            '2026-02-18': '初二',
+            '2026-02-19': '初三',
+            '2026-06-19': '端午節',
+            '2026-09-25': '中秋節',
+            '2027-01-05': '小寒',
+            '2027-01-20': '大寒',
+            '2027-02-05': '除夕',
+            '2027-02-06': '春節',
+            '2027-02-07': '初二',
+            '2027-02-08': '初三',
+            '2027-06-09': '端午節',
+            '2027-09-15': '中秋節'
+        };
+
+        const sheetsContainer = document.getElementById('sheetsContainer');
+        const monthReadout = document.getElementById('monthReadout');
+        const saveBadge = document.getElementById('saveBadge');
+        const saveBadgeText = document.getElementById('saveBadgeText');
+        let badgeTimer = null;
+
+        function getEventLabel(year, month, day) {
+            const mm = String(month + 1).padStart(2, '0');
+            const dd = String(day).padStart(2, '0');
+            const fullKey = `${year}-${mm}-${dd}`;
+            if (YEAR_SPECIFIC_EVENTS[fullKey]) {
+                return YEAR_SPECIFIC_EVENTS[fullKey];
+            }
+            const mdKey = `${mm}-${dd}`;
+            return FIXED_SOLAR_EVENTS[mdKey] || '';
+        }
+
+        function loadNotesStore() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return {};
+                const data = JSON.parse(raw);
+                return (data && typeof data === 'object') ? data : {};
+            } catch (err) {
+                console.error('讀取儲存資料失敗:', err);
+                return {};
+            }
+        }
+
+        function saveNotesStore(store, msg = '已自動儲存') {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+                triggerSaveBadge(msg);
+            } catch (err) {
+                console.error('儲存資料失敗:', err);
+                triggerSaveBadge('儲存失敗');
+            }
+        }
+
+        function triggerSaveBadge(text) {
+            saveBadgeText.textContent = text;
+            saveBadge.classList.add('show');
+            clearTimeout(badgeTimer);
+            badgeTimer = setTimeout(() => {
+                saveBadge.classList.remove('show');
+            }, 1700);
+        }
+
+        function formatDateKey(year, month, day) {
+            const mm = String(month + 1).padStart(2, '0');
+            const dd = String(day).padStart(2, '0');
+            return `${year}-${mm}-${dd}`;
+        }
+
+        function persistDay(dateKey, text, tag) {
+            const store = loadNotesStore();
+            const cleanTag = tag || 'none';
+            if (!text.trim() && cleanTag === 'none') {
+                delete store[dateKey];
+            } else {
+                store[dateKey] = { text, tag: cleanTag };
+            }
+            saveNotesStore(store, '已自動儲存');
+        }
+
+        /**
+         * 建立頂部小盆栽 / 植物插畫 SVG 群組（參考森林綠行事曆插畫）
+         */
+        function createPlantBannerSVG() {
+            const wrap = document.createElement('div');
+            wrap.className = 'banner-plants';
+            wrap.innerHTML = `
+                <svg viewBox="0 0 28 32" aria-hidden="true">
+                    <path d="M14 18 C10 12, 6 10, 7 6 C11 6, 13 11, 14 16 Z" fill="#A9D18E"/>
+                    <path d="M14 18 C18 12, 22 10, 21 6 C17 6, 15 11, 14 16 Z" fill="#8CC16B"/>
+                    <path d="M14 17 L14 7" stroke="#5A853E" stroke-width="1.6" stroke-linecap="round"/>
+                    <polygon points="7,18 21,18 19,29 9,29" fill="#E89A64"/>
+                    <rect x="6" y="16" width="16" height="3.5" rx="1.5" fill="#F2AE7E"/>
+                </svg>
+                <svg viewBox="0 0 26 32" aria-hidden="true">
+                    <circle cx="10" cy="11" r="4.5" fill="#9FD17E"/>
+                    <circle cx="16" cy="10" r="4" fill="#B6DE9A"/>
+                    <circle cx="13" cy="14" r="4" fill="#7FB55E"/>
+                    <polygon points="7,18 19,18 17.5,29 8.5,29" fill="#D98A56"/>
+                    <rect x="6" y="16.5" width="14" height="3" rx="1.2" fill="#E59C6C"/>
+                </svg>
+                <svg viewBox="0 0 28 32" aria-hidden="true">
+                    <path d="M14 17 L10 8" stroke="#628E45" stroke-width="1.5" stroke-linecap="round"/>
+                    <path d="M14 17 L18 7" stroke="#628E45" stroke-width="1.5" stroke-linecap="round"/>
+                    <circle cx="10" cy="7.5" r="3.2" fill="#F6B8C4"/>
+                    <circle cx="18" cy="6.5" r="3.2" fill="#FCE08B"/>
+                    <polygon points="7,18 21,18 19,29 9,29" fill="#E89A64"/>
+                    <rect x="6" y="16" width="16" height="3.5" rx="1.5" fill="#F2AE7E"/>
+                </svg>
+                <svg viewBox="0 0 26 32" aria-hidden="true">
+                    <ellipse cx="9" cy="12" rx="3.5" ry="6" transform="rotate(-20 9 12)" fill="#96C974"/>
+                    <ellipse cx="13" cy="10" rx="3.5" ry="6.5" fill="#B2DF94"/>
+                    <ellipse cx="17" cy="12" rx="3.5" ry="6" transform="rotate(20 17 12)" fill="#7EB45C"/>
+                    <polygon points="7,18 19,18 17.5,29 8.5,29" fill="#D98A56"/>
+                    <rect x="6" y="16.5" width="14" height="3" rx="1.2" fill="#E59C6C"/>
+                </svg>
+            `;
+            return wrap;
+        }
+
+        /**
+         * 建立單一月份的完整行事曆紙張 DOM（含上月月底與下月月初跨月日期，週一開頭）
+         */
+        function buildMonthSheet(year, month, store) {
+            const rocYear = year - 1911;
+            const enTitle = `${EN_MONTH_NAMES[month]} ${year}`;
+            const rocTitle = `${rocYear} 年 ${month + 1} 月`;
+
+            const sheet = document.createElement('section');
+            sheet.className = 'calendar-sheet';
+            sheet.setAttribute('aria-label', `${enTitle} ${rocTitle}`);
+
+            const inner = document.createElement('div');
+            inner.className = 'sheet-inner';
+
+            // 頂部標題列
+            const banner = document.createElement('div');
+            banner.className = 'sheet-banner';
+
+            const leftEn = document.createElement('div');
+            leftEn.className = 'banner-en-month';
+            leftEn.textContent = enTitle;
+
+            const rightRoc = document.createElement('div');
+            rightRoc.className = 'banner-roc-month';
+            rightRoc.textContent = rocTitle;
+
+            banner.appendChild(leftEn);
+            banner.appendChild(createPlantBannerSVG());
+            banner.appendChild(rightRoc);
+            inner.appendChild(banner);
+
+            // 星期列（一、二、三、四、五、六、日）
+            const weekdayRow = document.createElement('div');
+            weekdayRow.className = 'weekday-row';
+            WEEKDAYS_MON_FIRST.forEach(w => {
+                const wDiv = document.createElement('div');
+                wDiv.className = 'weekday-item';
+                wDiv.textContent = w;
+                weekdayRow.appendChild(wDiv);
+            });
+            inner.appendChild(weekdayRow);
+
+            // 計算當月 1 號對應「週一開頭」的偏移量 (0=一 ... 5=六, 6=日)
+            const firstWeekdaySun0 = new Date(year, month, 1).getDay();
+            const startOffset = (firstWeekdaySun0 + 6) % 7;
+            const daysInCurrMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+            // 確保總格數為 7 的倍數（5 週 35 格或 6 週 42 格）
+            const totalCells = Math.ceil((startOffset + daysInCurrMonth) / 7) * 7;
+
+            const matrix = document.createElement('div');
+            matrix.className = 'days-matrix';
+
+            for (let idx = 0; idx < totalCells; idx++) {
+                const colIdx = idx % 7; // 0..4 平日, 5 週六, 6 週日
+                const isWeekend = (colIdx === 5 || colIdx === 6);
+
+                let cellYear = year;
+                let cellMonth = month;
+                let cellDay = 1;
+                let isOtherMonth = false;
+
+                if (idx < startOffset) {
+                    // 上月月底跨月日期
+                    isOtherMonth = true;
+                    cellDay = daysInPrevMonth - (startOffset - 1 - idx);
+                    cellMonth = month - 1;
+                    if (cellMonth < 0) {
+                        cellMonth = 11;
+                        cellYear = year - 1;
+                    }
+                } else if (idx >= startOffset + daysInCurrMonth) {
+                    // 下月月初跨月日期
+                    isOtherMonth = true;
+                    cellDay = idx - (startOffset + daysInCurrMonth) + 1;
+                    cellMonth = month + 1;
+                    if (cellMonth > 11) {
+                        cellMonth = 0;
+                        cellYear = year + 1;
+                    }
+                } else {
+                    cellDay = idx - startOffset + 1;
+                }
+
+                const dateKey = formatDateKey(cellYear, cellMonth, cellDay);
+                const savedItem = store[dateKey] || { text: '', tag: 'none' };
+                const activeTag = savedItem.tag || 'none';
+
+                const isToday = (
+                    !isOtherMonth &&
+                    cellYear === NOW.getFullYear() &&
+                    cellMonth === NOW.getMonth() &&
+                    cellDay === NOW.getDate()
+                );
+
+                const cell = document.createElement('div');
+                cell.className = [
+                    'day-cell',
+                    isOtherMonth ? 'is-other-month' : '',
+                    isWeekend ? 'is-weekend' : '',
+                    `tag-${activeTag}`
+                ].filter(Boolean).join(' ');
+                cell.dataset.tag = activeTag;
+
+                // 儲存格頂部列
+                const header = document.createElement('div');
+                header.className = 'cell-header';
+
+                const leftMeta = document.createElement('div');
+                leftMeta.className = 'date-meta-left';
+
+                const numSpan = document.createElement('span');
+                numSpan.className = `day-num${isToday ? ' is-today-mark' : ''}`;
+                numSpan.textContent = cellDay;
+                leftMeta.appendChild(numSpan);
+
+                const eventName = getEventLabel(cellYear, cellMonth, cellDay);
+                if (eventName) {
+                    const holidaySpan = document.createElement('span');
+                    holidaySpan.className = 'holiday-label';
+                    holidaySpan.textContent = eventName;
+                    holidaySpan.title = eventName;
+                    leftMeta.appendChild(holidaySpan);
+                }
+
+                header.appendChild(leftMeta);
+
+                // 右側淡色圓點標籤
+                const dotsWrap = document.createElement('div');
+                dotsWrap.className = 'mini-tag-dots';
+
+                TAG_COLORS.forEach(t => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `mini-dot ${t.cls}${activeTag === t.id ? ' active' : ''}`;
+                    btn.title = t.name;
+                    btn.setAttribute('aria-label', `${dateKey} ${t.name}`);
+
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        TAG_COLORS.forEach(item => cell.classList.remove(`tag-${item.id}`));
+                        cell.classList.add(`tag-${t.id}`);
+                        cell.dataset.tag = t.id;
+
+                        dotsWrap.querySelectorAll('.mini-dot').forEach(d => d.classList.remove('active'));
+                        btn.classList.add('active');
+
+                        persistDay(dateKey, editor.value, t.id);
+                    });
+
+                    dotsWrap.appendChild(btn);
+                });
+
+                header.appendChild(dotsWrap);
+                cell.appendChild(header);
+
+                // 多行填字區域
+                const editor = document.createElement('textarea');
+                editor.className = 'cell-editor';
+                editor.value = savedItem.text || '';
+                editor.setAttribute('aria-label', `${cellYear}年${cellMonth + 1}月${cellDay}日填字`);
+
+                editor.addEventListener('input', () => {
+                    persistDay(dateKey, editor.value, cell.dataset.tag);
+                });
+
+                cell.addEventListener('click', (e) => {
+                    if (e.target === cell || e.target === header || e.target === leftMeta) {
+                        editor.focus();
+                    }
+                });
+
+                cell.appendChild(editor);
+                matrix.appendChild(cell);
+            }
+
+            inner.appendChild(matrix);
+            sheet.appendChild(inner);
+            return sheet;
+        }
+
+        /**
+         * 渲染單月或整年 12 個月（每個月獨立一張 A4）
+         */
+        function renderSheets() {
+            const rocYear = activeYear - 1911;
+            monthReadout.textContent = `${activeYear} 年 ${activeMonth + 1} 月（${rocYear}年）`;
+
+            const store = loadNotesStore();
+            sheetsContainer.innerHTML = '';
+
+            if (isYearPrintMode) {
+                for (let m = 0; m < 12; m++) {
+                    sheetsContainer.appendChild(buildMonthSheet(activeYear, m, store));
+                }
+            } else {
+                sheetsContainer.appendChild(buildMonthSheet(activeYear, activeMonth, store));
+            }
+        }
+
+        /**
+         * 自訂確認/提示視窗
+         */
+        function showDialog({ title, message, okText = '確定', cancelText = '取消', showCancel = true, isDanger = false }) {
+            return new Promise((resolve) => {
+                const overlay = document.getElementById('customDialog');
+                const titleEl = document.getElementById('dialogTitle');
+                const msgEl = document.getElementById('dialogMsg');
+                const okBtn = document.getElementById('dialogOkBtn');
+                const cancelBtn = document.getElementById('dialogCancelBtn');
+
+                titleEl.textContent = title;
+                msgEl.textContent = message;
+                okBtn.textContent = okText;
+                cancelBtn.textContent = cancelText;
+                cancelBtn.style.display = showCancel ? 'inline-flex' : 'none';
+                okBtn.className = isDanger ? 'action-btn danger-soft' : 'action-btn forest-primary';
+
+                overlay.classList.add('open');
+
+                const cleanup = (val) => {
+                    overlay.classList.remove('open');
+                    okBtn.removeEventListener('click', onOk);
+                    cancelBtn.removeEventListener('click', onCancel);
+                    resolve(val);
+                };
+
+                const onOk = () => cleanup(true);
+                const onCancel = () => cleanup(false);
+
+                okBtn.addEventListener('click', onOk);
+                cancelBtn.addEventListener('click', onCancel);
+            });
+        }
+
+        // 月份切換按鈕
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+            isYearPrintMode = false;
+            activeMonth--;
+            if (activeMonth < 0) {
+                activeMonth = 11;
+                activeYear--;
+            }
+            renderSheets();
+        });
+
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+            isYearPrintMode = false;
+            activeMonth++;
+            if (activeMonth > 11) {
+                activeMonth = 0;
+                activeYear++;
+            }
+            renderSheets();
+        });
+
+        document.getElementById('jump2027JanBtn').addEventListener('click', () => {
+            isYearPrintMode = false;
+            activeYear = 2027;
+            activeMonth = 0;
+            renderSheets();
+        });
+
+        document.getElementById('jumpTodayBtn').addEventListener('click', () => {
+            isYearPrintMode = false;
+            activeYear = NOW.getFullYear();
+            activeMonth = NOW.getMonth();
+            renderSheets();
+        });
+
+        // 列印當月（1 張 A4）
+        document.getElementById('printSingleBtn').addEventListener('click', () => {
+            if (isYearPrintMode) {
+                isYearPrintMode = false;
+                renderSheets();
+                setTimeout(() => window.print(), 80);
+            } else {
+                window.print();
+            }
+        });
+
+        // 列印整年（12 張 A4，每個月一張獨立 A4）
+        document.getElementById('printYearBtn').addEventListener('click', () => {
+            isYearPrintMode = true;
+            renderSheets();
+            setTimeout(() => {
+                window.print();
+            }, 120);
+        });
+
+        // 匯出 JSON 備份
+        document.getElementById('exportJsonBtn').addEventListener('click', () => {
+            const store = loadNotesStore();
+            const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const stamp = formatDateKey(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+            a.href = url;
+            a.download = `森林綠日曆備份_${stamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            triggerSaveBadge('已匯出備份');
+        });
+
+        // 匯入 JSON 還原
+        document.getElementById('importJsonInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+                        throw new Error('格式不符');
+                    }
+                    const validDates = Object.keys(parsed).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
+                    if (validDates.length === 0) {
+                        await showDialog({
+                            title: '匯入失敗',
+                            message: '檔案內沒有有效的日期記事資料。',
+                            okText: '關閉',
+                            showCancel: false,
+                            isDanger: true
+                        });
+                        return;
+                    }
+
+                    const ok = await showDialog({
+                        title: '確認匯入還原',
+                        message: `找到 ${validDates.length} 筆日期資料，將合併並覆蓋相同日期內容，是否繼續？`,
+                        okText: '確定匯入',
+                        cancelText: '取消',
+                        showCancel: true,
+                        isDanger: false
+                    });
+
+                    if (ok) {
+                        const current = loadNotesStore();
+                        validDates.forEach(k => {
+                            const entry = parsed[k];
+                            if (entry && typeof entry === 'object') {
+                                current[k] = {
+                                    text: typeof entry.text === 'string' ? entry.text : '',
+                                    tag: entry.tag || 'none'
+                                };
+                            }
+                        });
+                        saveNotesStore(current, `已還原 ${validDates.length} 筆`);
+                        renderSheets();
+                    }
+                } catch (err) {
+                    await showDialog({
+                        title: '無法讀取檔案',
+                        message: '請確認選擇的是正確的 .json 日曆備份檔。',
+                        okText: '關閉',
+                        showCancel: false,
+                        isDanger: true
+                    });
+                } finally {
+                    e.target.value = '';
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        // 清除當月填字與標記
+        document.getElementById('clearMonthBtn').addEventListener('click', async () => {
+            const ok = await showDialog({
+                title: '清除本月填字',
+                message: `確定要清除「${activeYear} 年 ${activeMonth + 1} 月」的所有填字與標籤嗎？此操作無法復原。`,
+                okText: '確定清除',
+                cancelText: '取消',
+                showCancel: true,
+                isDanger: true
+            });
+
+            if (ok) {
+                const store = loadNotesStore();
+                const daysInMonth = new Date(activeYear, activeMonth + 1, 0).getDate();
+                for (let d = 1; d <= daysInMonth; d++) {
+                    delete store[formatDateKey(activeYear, activeMonth, d)];
+                }
+                saveNotesStore(store, '已清除本月');
+                renderSheets();
+            }
+        });
+
+        // 初始渲染（預設 2027 年 1 月 / 民國 116 年 1 月）
+        renderSheets();
+    </script>
+</body>
+</html>
